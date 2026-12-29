@@ -1,40 +1,28 @@
 
-name: Build ZeyyGuild
-
-on:
-  push:
-    branches: [main]
-  workflow_dispatch:
-
-jobs:
-  build:
-    runs-on: ubuntu-latest
-
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Show repository structure
+      - name: Find Gradle project
+        id: project
+        shell: bash
         run: |
-          pwd
-          ls -la
-          find . -maxdepth 3 -type f
+          FILE=$(find . -name build.gradle.kts -not -path '*/.gradle/*' | head -n 1)
 
-      - name: Setup Java 25
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '25'
+          if [ -z "$FILE" ]; then
+            echo "ERROR: build.gradle.kts tidak ditemukan!"
+            echo "Isi repository:"
+            find . -maxdepth 5 -type f
+            exit 1
+          fi
 
-      - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v4
+          DIR=$(dirname "$FILE")
+          echo "dir=$DIR" >> "$GITHUB_OUTPUT"
+          echo "Project ditemukan di: $DIR"
 
       - name: Build
         run: gradle clean build
+        working-directory: ${{ steps.project.outputs.dir }}
 
       - name: Upload JAR
         uses: actions/upload-artifact@v4
         with:
           name: ZeyyGuild-Paper-26.3
-          path: build/libs/*.jar
+          path: ${{ steps.project.outputs.dir }}/build/libs/*.jar
           if-no-files-found: error
